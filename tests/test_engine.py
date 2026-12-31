@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import sys
 from dataclasses import replace
 
 import pymupdf
@@ -341,6 +342,7 @@ def test_save_over_same_file_repeatedly(eng, pdf):
     assert os.listdir(os.path.dirname(pdf)) == ["sample.pdf"]
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows locks a file that is open elsewhere")
 def test_failed_save_leaves_file_and_no_temp(eng, pdf, tmp_path):
     held = open(pdf, "rb")  # another program has the file open
     eng.add_object(0, TextObj(60, 600, "x"))
