@@ -5,6 +5,7 @@ same font files, glyphs and advances.
 """
 import os
 import re
+import sys
 import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
@@ -26,29 +27,55 @@ _FILES = {
 }
 # Tried in order for characters the chosen font does not contain.
 _FALLBACK = ("arial.ttf", "segoeui.ttf", "seguisym.ttf", "tahoma.ttf")
-BUILTIN = "helv"  # used only when a Windows font file is missing
+BUILTIN = "helv"  # used only when a font file is missing
+
+MAC_FONT_DIRS = ("/System/Library/Fonts/Supplemental", "/System/Library/Fonts", "/Library/Fonts",
+                 os.path.expanduser("~/Library/Fonts"))
+_MAC_ARIAL = ("Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf", "Arial Bold Italic.ttf")
+# Fonts macOS does not have -> the one used instead (sans-serif, with Arabic).
+MAC_SUBSTITUTES = {"Segoe UI": "Arial", "Calibri": "Arial"}
+# Single .ttf files only: saving embeds and reduces one font file, which a .ttc collection is not.
+_MAC_FILES = {
+    "Arial": _MAC_ARIAL,
+    "Times New Roman": ("Times New Roman.ttf", "Times New Roman Bold.ttf", "Times New Roman Italic.ttf",
+                        "Times New Roman Bold Italic.ttf"),
+    "Courier New": ("Courier New.ttf", "Courier New Bold.ttf", "Courier New Italic.ttf",
+                    "Courier New Bold Italic.ttf"),
+    "Tahoma": ("Tahoma.ttf", "Tahoma Bold.ttf", None, None),
+    "Segoe UI": _MAC_ARIAL,
+    "Calibri": _MAC_ARIAL,
+}
+_MAC_FALLBACK = ("Arial.ttf", "Tahoma.ttf", "Apple Symbols.ttf", "Arial Unicode.ttf")
+
+
+def _platform():
+    """(folders, family table, fallback files) of the system we run on."""
+    if sys.platform == "darwin":
+        return MAC_FONT_DIRS, _MAC_FILES, _MAC_FALLBACK
+    return (FONT_DIR,), _FILES, _FALLBACK
 
 
 def _path(name):
     if not name:
         return None
-    path = os.path.join(FONT_DIR, name)
-    return path if os.path.isfile(path) else None
+    paths = (os.path.join(folder, name) for folder in _platform()[0])
+    return next((p for p in paths if os.path.isfile(p)), None)
 
 
 def families():
-    found = [f for f, files in _FILES.items() if _path(files[0])]
+    found = [f for f, files in _platform()[1].items() if _path(files[0])]
     return found or ["Arial"]
 
 
 def has_italic(family):
-    files = _FILES.get(family)
+    files = _platform()[1].get(family)
     return bool(files and _path(files[2]))
 
 
 def font_key(family, bold=False, italic=False):
     """Font file for a style, or BUILTIN if nothing suitable is installed."""
-    files = _FILES.get(family) or _FILES["Arial"]
+    table = _platform()[1]
+    files = table.get(family) or table["Arial"]
     wanted = (3, 1, 2, 0) if bold and italic else (1, 0) if bold else (2, 0) if italic else (0,)
     for i in wanted:
         path = _path(files[i])
@@ -147,8 +174,9 @@ class Layout:
 
 def _runs(key, line):
     """Split a visual line into [font key, text] by glyph availability."""
-    keys = [key] + [p for p in map(_path, _FALLBACK) if p and p != key]
-    regular = next((_path(f[0]) for f in _FILES.values() if key in map(_path, f)), None)
+    _, table, fallback = _platform()
+    keys = [key] + [p for p in map(_path, fallback) if p and p != key]
+    regular = next((_path(f[0]) for f in table.values() if key in map(_path, f)), None)
     if regular and regular != key:
         keys.insert(1, regular)
     out = []

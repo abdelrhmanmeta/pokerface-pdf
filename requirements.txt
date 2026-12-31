@@ -1,4 +1,6 @@
-PyMuPDF==2.0
+PyMuPDF==2.0; sys_platform != "darwin" or platform_machine != "x86_64"
+# 2.0 has no package for Intel Macs; this is the last version that does.
+PyMuPDF==1.28.2; sys_platform == "darwin" and platform_machine == "x86_64"
 # Essentials = Qt without the large add-ons (web engine, 3D, ...)
 PySide6-Essentials==6.12.1
 arabic-reshaper==3.1.0

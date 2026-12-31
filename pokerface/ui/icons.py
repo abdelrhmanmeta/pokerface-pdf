@@ -71,7 +71,7 @@ def icon(name):
 
 def app_icon():
     base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    return QIcon(os.path.join(base, "assets", "icon.ico"))
+    return QIcon(os.path.join(base, "assets", "icon.ico" if sys.platform == "win32" else "icon.png"))
 
 
 def logo(size):

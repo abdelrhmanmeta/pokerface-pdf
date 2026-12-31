@@ -1,4 +1,6 @@
 """Page thumbnails: lazy, multi-select, drag to reorder."""
+import sys
+
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QDrag, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate)
@@ -164,7 +166,9 @@ class Thumbnails(QListWidget):
             self.select_pages(range(at, at + len(rows)))
 
     def keyPressEvent(self, e):
-        if e.key() == Qt.Key_Delete and self.selectedItems():
+        # The key labelled "delete" on a Mac keyboard is Backspace.
+        delete = (Qt.Key_Delete, Qt.Key_Backspace) if sys.platform == "darwin" else (Qt.Key_Delete,)
+        if e.key() in delete and self.selectedItems():
             self.delete_wanted.emit()
         else:
             super().keyPressEvent(e)

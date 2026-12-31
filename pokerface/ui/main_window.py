@@ -1,5 +1,6 @@
 """The main window: menus, toolbar, property bar, page panel, file handling."""
 import os
+import sys
 from dataclasses import replace
 
 from PySide6.QtCore import QLibraryInfo, QSettings, QSize, Qt, QTimer, QTranslator
@@ -65,7 +66,7 @@ QToolTip { background: #26323d; color: white; border: none; padding: 4px; }
 
 
 def apply_theme(app):
-    """Light look with our accent colour, whatever the Windows theme is."""
+    """Light look with our accent colour, whatever the system theme is."""
     app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setStyle("Fusion")
     pal = app.palette()
@@ -161,7 +162,8 @@ class MainWindow(QMainWindow):
         self._loading_props = False
         self._qt_texts = QTranslator(self)
         self.act = {}
-        self.setWindowIcon(icons.app_icon())
+        if sys.platform != "darwin":  # there the icon belongs to the .app, not to windows
+            self.setWindowIcon(icons.app_icon())
         self.setAcceptDrops(True)
         room = self.screen().availableSize()
         self.resize(min(1320, room.width() - 20), min(840, room.height() - 50))
@@ -175,12 +177,14 @@ class MainWindow(QMainWindow):
 
     # --- construction -------------------------------------------------------
 
-    def _action(self, key, slot, shortcut=None, needs_doc=True, checkable=False):
+    def _action(self, key, slot, *shortcuts, needs_doc=True, checkable=False):
+        """`shortcuts`: Qt standard keys or strings; Qt turns "Ctrl" into Cmd on macOS."""
         a = QAction(self)
         if key in icons._SVG:
             a.setIcon(icons.icon(key))
-        if shortcut:
-            a.setShortcuts([QKeySequence(s) for s in shortcut.split("|")])
+        a.setShortcuts(list(dict.fromkeys(QKeySequence(s) for s in shortcuts)))
+        # Only About and Quit move to the macOS app menu; Qt would otherwise guess from the texts.
+        a.setMenuRole({"about": QAction.AboutRole, "quit": QAction.QuitRole}.get(key, QAction.NoRole))
         a.setCheckable(checkable)
         a.setProperty("needs_doc", needs_doc)
         a.triggered.connect(lambda *_: slot())
@@ -190,10 +194,10 @@ class MainWindow(QMainWindow):
 
     def _build_actions(self):
         A = self._action
-        A("open", self.open_dialog, "Ctrl+O", needs_doc=False)
-        A("new_blank", self.new_blank, "Ctrl+N", needs_doc=False)
+        A("open", self.open_dialog, QKeySequence.Open, needs_doc=False)
+        A("new_blank", self.new_blank, QKeySequence.New, needs_doc=False)
         A("from_images", self.images_dialog, needs_doc=False)
-        A("save", self.save, "Ctrl+S")
+        A("save", self.save, QKeySequence.Save)
         A("save_as", self.save_as, "Ctrl+Shift+S")
         A("quit", self.close, "Ctrl+Q", needs_doc=False)
         self.tools = QActionGroup(self)
@@ -203,13 +207,13 @@ class MainWindow(QMainWindow):
         self.act["select"].setChecked(True)
         A("image", self.image_dialog)
         A("signature", self.signature_dialog)
-        A("undo", self.undo, "Ctrl+Z")
-        A("redo", self.redo, "Ctrl+Y|Ctrl+Shift+Z")
-        A("zoom_in", lambda: self.view.set_zoom(self.view.zoom * 1.2), "Ctrl++|Ctrl+=")
-        A("zoom_out", lambda: self.view.set_zoom(self.view.zoom / 1.2), "Ctrl+-")
+        A("undo", self.undo, QKeySequence.Undo)
+        A("redo", self.redo, QKeySequence.Redo, "Ctrl+Shift+Z")
+        A("zoom_in", lambda: self.view.set_zoom(self.view.zoom * 1.2), QKeySequence.ZoomIn, "Ctrl+=")
+        A("zoom_out", lambda: self.view.set_zoom(self.view.zoom / 1.2), QKeySequence.ZoomOut)
         A("fit_width", lambda: self.view.fit(), "Ctrl+0")
         A("fit_page", lambda: self.view.fit(True), "Ctrl+9")
-        A("find", self.show_find, "Ctrl+F")
+        A("find", self.show_find, QKeySequence.Find)
         A("language", self.toggle_language, needs_doc=False)
         A("about", lambda: AboutDialog(self).exec(), "F1", needs_doc=False)
         A("rotate_left", lambda: self.rotate_pages(-90), "Ctrl+Shift+Left")
@@ -458,7 +462,8 @@ class MainWindow(QMainWindow):
             tip = "tip_" + key if "tip_" + key in i18n.STRINGS else \
                 "tip_shapes" if key in SHAPES else "tip_markup" if key in MARKUPS else None
             tip = tr(tip) if tip else tr(key)
-            keys = a.shortcut().toString()
+            keys = a.shortcut().toString(
+                QKeySequence.NativeText if sys.platform == "darwin" else QKeySequence.PortableText)
             a.setToolTip(f"{tip} ({keys})" if keys else tip)
         for key, m in self.menus.items():
             m.setTitle(tr(key))

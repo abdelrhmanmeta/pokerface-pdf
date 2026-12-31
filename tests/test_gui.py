@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication
 from pokerface import fonts, i18n
 from pokerface.objects import ImageObj, MarkupObj, NoteObj, PathObj, ShapeObj, TextObj, WhiteoutObj
 from pokerface.ui import main_window, thumbs
+from pokerface.ui.app import App
 from pokerface.ui.dialogs import AboutDialog, ExtractDialog, NoteDialog, SignatureDialog
 from pokerface.ui.main_window import MainWindow, apply_theme
 from sample import make_pdf, png
@@ -23,13 +24,13 @@ from sample import make_pdf, png
 
 @pytest.fixture(scope="session")
 def app():
-    a = QApplication.instance() or QApplication([])
+    a = QApplication.instance() or App([])
     apply_theme(a)
     if a.platformName() == "offscreen":  # that platform does not look for system fonts
-        for f in ("segoeui.ttf", "segoeuib.ttf", "arial.ttf", "arialbd.ttf"):
-            QFontDatabase.addApplicationFont(os.path.join(fonts.FONT_DIR, f))
+        ids = [QFontDatabase.addApplicationFont(fonts.font_key(family, bold))
+               for family in ("Segoe UI", "Arial") for bold in (False, True)]
         font = a.font()
-        font.setFamily("Segoe UI")
+        font.setFamily(QFontDatabase.applicationFontFamilies(ids[0])[0])
         font.setPointSizeF(9)
         a.setFont(font)
     return a

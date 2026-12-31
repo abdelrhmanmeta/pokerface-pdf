@@ -32,16 +32,19 @@ def main():
             return 2
 
     from PySide6.QtCore import QTimer
-    from PySide6.QtWidgets import QApplication, QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     from pokerface import APP_NAME, VERSION
     from pokerface.i18n import tr
+    from pokerface.ui.app import App, prepare_mac
     from pokerface.ui.main_window import MainWindow, apply_theme
 
     if sys.platform == "win32":  # own taskbar icon when run from source
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PokerfacePDF")
-    app = QApplication(sys.argv)
+    elif sys.platform == "darwin":
+        prepare_mac()
+    app = App(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(VERSION)
     apply_theme(app)
@@ -54,6 +57,7 @@ def main():
     sys.excepthook = crashed
 
     window.show()
+    app.window = window
     if len(sys.argv) > 1:
         QTimer.singleShot(0, lambda: window.take_files([os.path.abspath(sys.argv[1])]))
     return app.exec()

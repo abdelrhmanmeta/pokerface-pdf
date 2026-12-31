@@ -1,4 +1,4 @@
-"""Paints assets/icon.ico: a playing card with a poker face."""
+"""Paints assets/icon.ico, icon.icns and icon.png: a playing card with a poker face."""
 import io
 import os
 import sys
@@ -20,12 +20,14 @@ def spade(p, x, y, s, color):
     p.fillPath(path, QColor(color))
 
 
-def paint(size):
+def paint(size, part=1.0):
+    """`part`: how much of the picture the icon fills; the rest is an even margin."""
     img = QImage(size, size, QImage.Format_ARGB32)
     img.fill(Qt.transparent)
     p = QPainter(img)
     p.setRenderHint(QPainter.Antialiasing)
-    p.scale(size / 256, size / 256)
+    p.translate(size * (1 - part) / 2, size * (1 - part) / 2)
+    p.scale(size * part / 256, size * part / 256)
     g = QLinearGradient(0, 0, 0, 256)
     g.setColorAt(0, QColor("#14936f"))
     g.setColorAt(1, QColor("#0a5a47"))
@@ -59,7 +61,11 @@ def paint(size):
 
 if __name__ == "__main__":
     app = QGuiApplication(sys.argv)
-    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "icon.ico")
+    out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "icon")
     sizes = (16, 24, 32, 48, 64, 128, 256)
     images = [paint(s) for s in sizes]
-    images[-1].save(out, sizes=[(s, s) for s in sizes], append_images=images[:-1])
+    images[-1].save(out + ".ico", sizes=[(s, s) for s in sizes], append_images=images[:-1])
+    paint(512).save(out + ".png")
+    # macOS icons keep a margin around the picture.
+    images = [paint(s, 0.83) for s in (32, 64, 128, 256, 512, 1024)]
+    images[-1].save(out + ".icns", append_images=images[:-1])
